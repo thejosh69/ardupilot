@@ -19,6 +19,7 @@
 #include <AP_Common/Bitmask.h>
 #include <AP_Volz_Protocol/AP_Volz_Protocol.h>
 #include <AP_RobotisServo/AP_RobotisServo.h>
+#include <AP_FeeTechServo/AP_FeeTechServo.h>
 #include <AP_SBusOut/AP_SBusOut.h>
 #include <AP_BLHeli/AP_BLHeli.h>
 #include <AP_FETtecOneWire/AP_FETtecOneWire.h>
@@ -654,6 +655,11 @@ private:
     AP_RobotisServo robotis;
 #endif
 
+#if AP_FEETECHSERVO_ENABLED
+    // support for FeeTech servo protocol
+    AP_FeeTechServo feetech;
+#endif
+    
 #if HAL_SUPPORT_RCOUT_SERIAL
     // support for BLHeli protocol
     AP_BLHeli blheli;

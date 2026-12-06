@@ -49,6 +49,7 @@
 #include <AP_Volz_Protocol/AP_Volz_Protocol.h>    // AP_VOLZ_ENABLED
 #include <AP_FETtecOneWire/AP_FETtecOneWire.h>    // AP_FETTEC_ONEWIRE_ENABLED
 #include <AP_RobotisServo/AP_RobotisServo.h>      // AP_ROBOTISSERVO_ENABLED
+#include <AP_FeeTechSerov/AP_FeeTechServo.h>      // AP_FEETECHSERVO_ENABLED
 #include <AP_Camera/AP_Camera_config.h>      // HAL_RUNCAM_ENABLED
 #include <AP_VideoTX/AP_VideoTX_config.h>    // AP_SMARTAUDIO_ENABLED, AP_TRAMP_ENABLED
 #include <AP_RCTelemetry/AP_RCTelemetry_config.h> // HAL_CRSF_TELEM_ENABLED
@@ -86,6 +87,7 @@ constexpr bool serial_protocol_compiled_in(AP_SerialManager::SerialProtocol p)
         (p != AP_SerialManager::SerialProtocol_Devo_Telem       || (AP_DEVO_TELEM_ENABLED)) &&
         (p != AP_SerialManager::SerialProtocol_DJI_FPV          || (HAL_MSP_ENABLED)) &&
         (p != AP_SerialManager::SerialProtocol_EFI              || (HAL_EFI_ENABLED)) &&
+        (p != AP_SerialManager::SerialProtocol_FeeTechServo     || (AP_FEETECHSERVO_ENABLED)) &&
         (p != AP_SerialManager::SerialProtocol_FETtecOneWire    || (AP_FETTEC_ONEWIRE_ENABLED)) &&
         (p != AP_SerialManager::SerialProtocol_FrSky_D          || (AP_FRSKY_TELEM_ENABLED)) &&
         (p != AP_SerialManager::SerialProtocol_FrSky_SPort      || (AP_FRSKY_TELEM_ENABLED)) &&

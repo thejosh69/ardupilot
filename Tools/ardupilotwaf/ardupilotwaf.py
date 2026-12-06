@@ -98,6 +98,7 @@ COMMON_VEHICLE_DEPENDENT_LIBRARIES = [
     'AC_Avoidance',
     'AP_LandingGear',
     'AP_RobotisServo',
+    'AP_FeeTechServo',
     'AP_NMEA_Output',
     'AP_OSD',
     'AP_Filesystem',

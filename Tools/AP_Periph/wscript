@@ -82,6 +82,7 @@ def build(bld):
                      'AP_Volz_Protocol',
                      'AP_SBusOut',
                      'AP_RobotisServo',
+                     'AP_FeeTechServo',
                      'AP_FETtecOneWire',
                      'GCS_MAVLink',
                      'AP_Relay',

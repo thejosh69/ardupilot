@@ -193,6 +193,12 @@ const AP_Param::GroupInfo SRV_Channels::var_info[] = {
     AP_SUBGROUPINFO(robotis, "_ROB_",  22, SRV_Channels, AP_RobotisServo),
 #endif
 
+#if AP_FEETECHSERVO_ENABLED
+    // @Group: _FTH_
+    // @Path: ../AP_FeeTechServo/AP_FeeTechServo.cpp
+    AP_SUBGROUPINFO(feetech, "_FTH_", 45, SRV_Channels, AP_FeeTechServo),
+#endif
+
 #if AP_FETTEC_ONEWIRE_ENABLED
     // @Group: _FTW_
     // @Path: ../AP_FETtecOneWire/AP_FETtecOneWire.cpp
