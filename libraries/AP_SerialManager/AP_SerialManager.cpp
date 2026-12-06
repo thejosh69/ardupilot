@@ -525,7 +525,7 @@ void AP_SerialManager::init()
                     uart->set_flow_control(AP_HAL::UARTDriver::FLOW_CONTROL_DISABLE);
                     break;
 
-                case SerialProtocol_FeeTechServo;
+                case SerialProtocol_FeeTechServo:
                     uart->begin(state[i].baudrate(),
                                          AP_SERIALMANAGER_FEETECH_BUFSIZE_RX,
                                          AP_SERIALMANAGER_FEETECH_BUFSIZE_TX);
