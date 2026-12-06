@@ -111,16 +111,6 @@ void AP_FeeTechServo::init(void)
  */
 void AP_FeeTechServo::detect_servos(void)
 {
-   // uint8_t txpacket[10] {};
-
-   // txpacket[PKT_ID] = BROADCAST_ID;
-   // txpacket[PKT_LENGTH_L] = 3;
-   // txpacket[PKT_LENGTH_H] = 0;
-   // txpacket[PKT_INSTRUCTION] = INST_PING;
-
-    // give plenty of time for replies from all servos
-    last_send_us = AP_HAL::micros();
-    delay_time_us += 1000 * us_per_byte;
 }
 
 /*
@@ -128,17 +118,6 @@ void AP_FeeTechServo::detect_servos(void)
  */
 void AP_FeeTechServo::configure_servos(void)
 {
-    // disable torque control
-   // send_command(BROADCAST_ID, REG_TORQUE_ENABLE, 0, 1);
-
-        // disable replies unless we read
-   // send_command(BROADCAST_ID, REG_STATUS_RETURN, STATUS_RETURN_READ, 1);
-
-    // use position control mode
-   // send_command(BROADCAST_ID, REG_OPERATING_MODE, OPMODE_POS_CONTROL, 1);
-
-    // enable torque control
-   // send_command(BROADCAST_ID, REG_TORQUE_ENABLE, 1, 1);
 }
 
 
@@ -147,20 +126,6 @@ void AP_FeeTechServo::configure_servos(void)
  */
 void AP_FeeTechServo::send_command(uint8_t id, uint16_t reg, uint32_t value, uint8_t len)
 {
-   // uint8_t txpacket[16] {};
-
-   // txpacket[PKT_ID] = id;
-   // txpacket[PKT_LENGTH_L] = 5 + len;
-   // txpacket[PKT_LENGTH_H] = 0;
-   // txpacket[PKT_INSTRUCTION] = INST_WRITE;
-   // txpacket[PKT_INSTRUCTION+1] = SCS_LOBYTE(reg);
-   // txpacket[PKT_INSTRUCTION+2] = SCS_HIBYTE(reg);
-
-    // Register values are transmitted as little-endian.
-    value = htole32(value);
-    //memcpy(&txpacket[PKT_INSTRUCTION+3], &value, MIN(len,4));
-
-    //send_packet(txpacket);
 }
 
 /*
@@ -179,61 +144,6 @@ void AP_FeeTechServo::process_packet(const uint8_t *pkt, uint8_t length)
 
 void AP_FeeTechServo::update()
 {
-    if (!initialised) {
-        initialised = true;
-        init();
-        last_send_us = AP_HAL::micros();
-        return;
-    }
-
-    if (port == nullptr) {
-        return;
-    }
-
-    read_bytes();
-
-    uint32_t now = AP_HAL::micros();
-    if (last_send_us != 0 && now - last_send_us < delay_time_us) {
-        // waiting for last send to complete
-        return;
-    }
-
-    if (detection_count < DETECT_SERVO_COUNT) {
-        detection_count++;
-        detect_servos();
-        return;
-    }
-
-    if (servo_mask == 0) {
-        return;
-    }
-
-    if (configured_servos < CONFIGURE_SERVO_COUNT) {
-        configured_servos++;
-        last_send_us = now;
-        configure_servos();
-        return;
-    }
-
-    last_send_us = now;
-    delay_time_us = 0;
-
-    // loop for all 16 channels
-    for (uint8_t i=0; i<NUM_SERVO_CHANNELS; i++) {
-        if (((1U<<i) & servo_mask) == 0) {
-            continue;
-        }
-        SRV_Channel *c = SRV_Channels::srv_channel(i);
-        if (c == nullptr) {
-            continue;
-        }
-        const uint16_t pwm = c->get_output_pwm();
-        const uint16_t min = c->get_output_min();
-        const uint16_t max = c->get_output_max();
-        float v = float(pwm - min) / (max - min);
-        uint32_t value = pos_min + v * (pos_max - pos_min);
-        send_command(i+1, FT_REG_GOAL_POSITION, value, 4);
-    }
 }
 
 #endif  // AP_FEETECHSERVO_ENABLED
