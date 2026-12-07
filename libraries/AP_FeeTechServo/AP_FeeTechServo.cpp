@@ -107,7 +107,18 @@ void AP_FeeTechServo::init(void)
 }
 
 /*
-  use a broadcast ping to find attached servos
+  send a feetech servo packet
+ */
+void AP_FeeTechServo::send_packet(uint8_t *txpacket){
+    // calc packet length
+    uint16_t total_packet_length = 0;
+
+    port->write(txpacket, total_packet_length)
+
+}
+
+/*
+  loop through possible servos to find attached servos
  */
 void AP_FeeTechServo::detect_servos(void)
 {
@@ -124,8 +135,31 @@ void AP_FeeTechServo::configure_servos(void)
 /*
   send a command to a single servo, changing a register value
  */
-void AP_FeeTechServo::send_command(uint8_t id, uint16_t reg, uint32_t value, uint8_t len)
+void AP_FeeTechServo::send_command(uint8_t id, uint8_t reg, uint8_t instruct, uint32_t value, uint8_t len)
 {
+        uint8_t txpacket[16] {};
+        txpacket[0] = 0xFF;
+        txpacket[1] = 0xFF;
+        txpacket[2] = id;
+        switch (reg){
+            case FT_INST_PING:
+                break;
+            case FT_INST_READ:
+                break;
+            case FT_INST_WRITE:
+                break;
+            case FT_INST_REG_WRITE:
+                break;
+            case FT_INST_ACTION:
+                break;
+            case FT_INST_RESET:
+                break;
+            case FT_INST_SYNC_WRITE:
+                break;
+        }
+        
+
+        send_packet(txpacket);
 }
 
 /*
@@ -133,6 +167,45 @@ void AP_FeeTechServo::send_command(uint8_t id, uint16_t reg, uint32_t value, uin
  */
 void AP_FeeTechServo::read_bytes(void)
 {
+    uint32_t n = port->available();
+    if (n == 0 && pktbuf_ofs < PKT_INSTRUCTION) {
+        return;
+    }
+
+    if (n > sizeof(pktbuf) - pktbuf_ofs) {
+        n = sizeof(pktbuf) - pktbuf_ofs;
+    }
+    for (uint8_t i=0; i<n; i++) {
+        pktbuf[pktbuf_ofs++] = port->read();
+    }
+
+    // discard bad leading data. This should be rare
+    while (pktbuf_ofs >= 4 &&
+           (pktbuf[0] != 0xFF || pktbuf[1] != 0xFF || pktbuf[2] != 0xFD || pktbuf[3] != 0x00)) {
+        memmove(pktbuf, &pktbuf[1], pktbuf_ofs-1);
+        pktbuf_ofs--;
+    }
+
+    if (pktbuf_ofs < 10) {
+        // not enough data yet
+        return;
+    }
+
+    const uint16_t total_packet_length = DXL_MAKEWORD(pktbuf[PKT_LENGTH_L], pktbuf[PKT_LENGTH_H]) + PKT_INSTRUCTION;
+    if (total_packet_length > sizeof(pktbuf)) {
+        pktbuf_ofs = 0;
+        return;
+    }
+    if (pktbuf_ofs < total_packet_length) {
+        // more data needed
+        return;
+    }
+
+    // process full packet
+    process_packet(pktbuf, total_packet_length);
+
+    memmove(pktbuf, &pktbuf[total_packet_length], pktbuf_ofs - total_packet_length);
+    pktbuf_ofs -= total_packet_length;
 }
 
 /*
