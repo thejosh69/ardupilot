@@ -392,6 +392,52 @@ class AutoTestQuadPlane(vehicle_test_suite.TestSuite):
         '''Check extended sys state works'''
         self.EXTENDED_SYS_STATE_SLT()
 
+    def QRTLDistanceHandoff(self):
+        """Keep flying in RTL while outbound inside the QRTL stopping radius."""
+        self.set_parameters({
+            "FENCE_ENABLE": 0,
+            "FENCE_AUTOENABLE": 0,
+            "Q_RTL_MODE": 1,
+            "Q_RTL_ALT": 20,
+            "RTL_ALTITUDE": 80,
+            "RTL_RADIUS": 80,
+            "Q_TRANS_DECEL": 0.8,
+        })
+        self.start_flying_simple_relhome_mission([
+            (mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 80),
+            (mavutil.mavlink.MAV_CMD_NAV_WAYPOINT, 1200, 0, 80),
+        ])
+        self.wait_distance_to_home(195, 220, timeout=100)
+        self.change_mode('RTL')
+
+        # The distance trigger is eligible after one second, while the
+        # aircraft is still turning back toward home.
+        self.delay_sim_time(2, reason="Give the outbound QRTL distance check time to run")
+        self.assert_mode_is('RTL')
+
+        self.wait_mode('QRTL', timeout=60)
+        self.wait_disarmed(timeout=180)
+
+    def QRTLRadiusHandoffFromHover(self):
+        """Switch to QRTL from a hover inside RTL_RADIUS above Q_RTL_ALT."""
+        self.set_parameters({
+            "Q_RTL_MODE": 1,
+            "Q_RTL_ALT": 15,
+            "RTL_ALTITUDE": 60,
+            "RTL_RADIUS": 75,
+        })
+        self.takeoff(35, 'QLOITER')
+        self.set_rc(2, 1300)
+        self.wait_distance_to_home(25, 40, timeout=30)
+        self.set_rc(2, 1500)
+        self.wait_groundspeed(0, 1)
+        self.wait_distance_to_home(25, 60)
+        self.wait_altitude(30, 45, relative=True)
+
+        self.change_mode('RTL')
+        self.wait_mode('QRTL', timeout=4)
+        self.wait_disarmed(timeout=90)
+
     def QRTLGradualAltDescent(self):
         '''check gradual descent to RTL_ALTITUDE in QRTL'''
         qrtl_alt = 20
@@ -2494,6 +2540,51 @@ class AutoTestQuadPlane(vehicle_test_suite.TestSuite):
         self.wait_servo_channel_value(3, min_pwm+10, comparator=operator.le, timeout=1)
 
         self.wait_disarmed(timeout=60)
+
+    def VTOLApproachRadiusHighAltitude(self):
+        '''check VTOL approach breakout waits for the altitude scaled loiter radius'''
+        # start high enough that the loiter radius is scaled up significantly,
+        # the radius actually flown is about 1.2 times that requested at 2000m
+        self.customise_SITL_commandline(["--home", "-35.362938,149.165085,2000,0"])
+
+        approach_radius = 450
+        wind_dir = 120
+        alt = 60
+        self.set_parameters({
+            "Q_RTL_MODE": 2,
+            "Q_FW_LND_APR_RAD": approach_radius,
+            "Q_RTL_ALT": alt,
+            "RTL_ALTITUDE": alt,
+            "WP_LOITER_RAD": 80,
+            "SIM_WIND_DIR": wind_dir,
+            "SIM_WIND_SPD": 4,
+        })
+
+        # loiter over home, well inside the approach radius
+        self.takeoff(alt, mode='GUIDED', timeout=100)
+        self.change_mode('LOITER')
+        self.delay_sim_time(90, reason="learn wind for approach direction")
+
+        # The approach is flown into wind, the vehicle breaks out of the loiter
+        # when its heading is 90 degrees before that. Start the RTL such that
+        # the vehicle flies out from inside the approach loiter on about the
+        # breakout heading, it settles about 20 degrees on from the heading at
+        # the mode change. If the unscaled radius were used for the "ensure
+        # radius" check the vehicle would breakout as soon as it passed that
+        # radius.
+        breakout_heading = (wind_dir + 270) % 360
+        self.wait_heading((breakout_heading - 25) % 360, timeout=120)
+
+        self.context_collect('STATUSTEXT')
+        self.change_mode('RTL')
+        self.wait_statustext("Starting VTOL land approach path", check_context=True, timeout=600)
+        dist = self.distance_to_home(use_cached_home=True)
+        min_dist = approach_radius * 1.15
+        self.progress("Breakout at %.1fm from home, want at least %.1fm" % (dist, min_dist))
+        if dist < min_dist:
+            raise NotAchievedException("Breakout inside altitude scaled loiter radius (%.1fm < %.1fm)" % (dist, min_dist))
+
+        self.wait_disarmed(timeout=300)
 
     def MAV_CMD_NAV_TAKEOFF(self):
         '''test issuing takeoff command via mavlink'''
@@ -4790,6 +4881,8 @@ class AutoTestQuadPlane(vehicle_test_suite.TestSuite):
             self.TestMotorMask,
             self.ParameterChecks,
             self.TestLogDownload,
+            self.QRTLDistanceHandoff,
+            self.QRTLRadiusHandoffFromHover,
             self.QRTLGradualAltDescent,
             self.QAssist,
             self.SLTTransition,
@@ -4873,6 +4966,7 @@ class AutoTestQuadPlane(vehicle_test_suite.TestSuite):
             self.PrecisionLanding,
             self.TransitionMinThrottle,
             self.BackTransitionMinThrottle,
+            self.VTOLApproachRadiusHighAltitude,
             self.RTL_AUTOLAND_1,  # as in fly-home then go to landing sequence
             self.RTL_AUTOLAND_1_FROM_GUIDED,  # as in fly-home then go to landing sequence
             self.VTOLLandGoAround,
