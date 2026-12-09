@@ -508,6 +508,11 @@ void SRV_Channels::push()
     robotis.update();
 #endif
 
+#if AP_FEETECHSERVO_ENABLED
+    // give FeeTech servo library a chance to update
+    feetech.update();
+#endif
+
 #if HAL_SUPPORT_RCOUT_SERIAL
     // give blheli telemetry a chance to update
     blheli.update_telemetry();

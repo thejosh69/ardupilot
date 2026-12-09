@@ -40,6 +40,16 @@ extern const AP_HAL::HAL& hal;
 #define FT_INST_RESET      0x06
 #define FT_INST_SYNC_WRITE 0x83
 
+// 2.0 protocol packet offsets
+#define PKT_HEADER0     0
+#define PKT_HEADER1     1
+#define PKT_ID          2
+#define PKT_LENGTH_L    3
+#define PKT_LENGTH_H    4
+#define PKT_INSTRUCTION 5
+#define PKT_ERROR       6
+#define PKT_PARAMETER0  6
+
 // FeeTech Register Addresses: SCS / SCSCL family
 #define FT_REG_END_FLAG       2
 #define FT_REG_ID             5
@@ -113,8 +123,13 @@ void AP_FeeTechServo::send_packet(uint8_t *txpacket){
     // calc packet length
     uint16_t total_packet_length = 0;
 
-    port->write(txpacket, total_packet_length)
+    // make packet header
+    txpacket[PKT_HEADER0]   = 0xFF;
+    txpacket[PKT_HEADER1]   = 0xFF;
 
+    port->write(txpacket, total_packet_length);
+
+    delay_time_us += total_packet_length * us_per_byte + us_gap;
 }
 
 /*
@@ -135,7 +150,7 @@ void AP_FeeTechServo::configure_servos(void)
 /*
   send a command to a single servo, changing a register value
  */
-void AP_FeeTechServo::send_command(uint8_t id, uint8_t reg, uint8_t instruct, uint32_t value, uint8_t len)
+void AP_FeeTechServo::send_command(uint8_t id, uint16_t reg, uint8_t instruct, uint32_t value, uint8_t len)
 {
         uint8_t txpacket[16] {};
         txpacket[0] = 0xFF;
@@ -168,7 +183,7 @@ void AP_FeeTechServo::send_command(uint8_t id, uint8_t reg, uint8_t instruct, ui
 void AP_FeeTechServo::read_bytes(void)
 {
     uint32_t n = port->available();
-    if (n == 0 && pktbuf_ofs < PKT_INSTRUCTION) {
+    if (n == 0 && pktbuf_ofs < 7) {
         return;
     }
 
@@ -191,7 +206,7 @@ void AP_FeeTechServo::read_bytes(void)
         return;
     }
 
-    const uint16_t total_packet_length = DXL_MAKEWORD(pktbuf[PKT_LENGTH_L], pktbuf[PKT_LENGTH_H]) + PKT_INSTRUCTION;
+    uint16_t total_packet_length = 6;
     if (total_packet_length > sizeof(pktbuf)) {
         pktbuf_ofs = 0;
         return;
@@ -217,6 +232,61 @@ void AP_FeeTechServo::process_packet(const uint8_t *pkt, uint8_t length)
 
 void AP_FeeTechServo::update()
 {
+    if (!initialised) {
+        initialised = true;
+        init();
+        last_send_us = AP_HAL::micros();
+        return;
+    }
+    
+    if (port == nullptr) {
+        return;
+    }
+
+    read_bytes();
+
+    uint32_t now = AP_HAL::micros();
+    if (last_send_us != 0 && now - last_send_us < delay_time_us) {
+        // waiting for last send to complete
+        return;
+    }
+
+    if (detection_count < DETECT_SERVO_COUNT) {
+        detection_count++;
+        detect_servos();
+        return;
+    }
+
+    if (servo_mask == 0) {
+        return;
+    }
+
+    if (configured_servos < CONFIGURE_SERVO_COUNT) {
+        configured_servos++;
+        last_send_us = now;
+        configure_servos();
+        return;
+    }
+
+    last_send_us = now;
+    delay_time_us = 0;
+
+    // loop for all 16 channels
+    for (uint8_t i=0; i<NUM_SERVO_CHANNELS; i++) {
+        if (((1U<<i) & servo_mask) == 0) {
+            continue;
+        }
+        SRV_Channel *c = SRV_Channels::srv_channel(i);
+        if (c == nullptr) {
+            continue;
+        }
+        const uint16_t pwm = c->get_output_pwm();
+        const uint16_t min = c->get_output_min();
+        const uint16_t max = c->get_output_max();
+        float v = float(pwm - min) / (max - min);
+        uint32_t value = pos_min + v * (pos_max - pos_min);
+        send_command(i+1, FT_REG_GOAL_POSITION, 0, value, 4);
+    }
 }
 
 #endif  // AP_FEETECHSERVO_ENABLED
